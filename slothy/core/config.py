@@ -1147,6 +1147,15 @@ class Config(NestedPrint, LockAttributes):
             )
 
         @property
+        def preserve_load_order(self):
+            """Keep the relative order of recognized loads within a scheduling region.
+
+            Useful for preserving sequential access patterns. Stores and arithmetic
+            remain movable subject to the other scheduling constraints.
+            """
+            return self._preserve_load_order
+
+        @property
         def allow_reordering(self):
             """Allow Slothy to reorder instructions
 
@@ -1269,6 +1278,7 @@ class Config(NestedPrint, LockAttributes):
 
             self._model_latencies = True
             self._model_functional_units = True
+            self._preserve_load_order = False
             self._allow_reordering = True
             self._allow_renaming = True
             self._allow_spills = False
@@ -1312,6 +1322,10 @@ class Config(NestedPrint, LockAttributes):
         @model_functional_units.setter
         def model_functional_units(self, val):
             self._model_functional_units = val
+
+        @preserve_load_order.setter
+        def preserve_load_order(self, val):
+            self._preserve_load_order = val
 
         @allow_reordering.setter
         def allow_reordering(self, val):
