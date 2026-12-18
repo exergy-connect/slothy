@@ -3414,7 +3414,11 @@ class SlothyBase(LockAttributes):
                 cond_snd=lambda t: t.inst.is_load_store_instruction(),
                 cond=comes_before,
             ):
-                if should_forbid_reordering(t0, t1):
+                if should_forbid_reordering(t0, t1) or (
+                    self.config.constraints.preserve_load_order
+                    and t0.inst.is_load()
+                    and t1.inst.is_load()
+                ):
                     force_stays_before(t0, t1)
 
         if self.config.sw_pipelining.enabled is True:
