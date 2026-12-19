@@ -22,8 +22,11 @@ rk3588-system-calibrate engine (image 336ec9fd356178aa): each operation alone
 on core 2 (A55) or core 7 (A76) at 325 and 375 encoder frames, per 64-frame
 tile or per attention head. NPU tasks come from whisper-npu-calibrate
 (257 us each with three cores busy). Mali attention per head is the
-whole-head time from micro-root's native Mali benchmark at 198 MHz
-(drivers/gpu/mali/README.md), including layout conversion and sync.
+whole-head time of micro-root's mali-bench with Mali alone (no CPU work
+alongside) at 700 MHz, the rate set over SCMI on 2026-12-19, including
+layout conversion and sync: 4.102 and 5.293 ms, median of three. At the
+earlier GPLL / 6 (198 MHz) it was 18.460 and 24.138 ms; at 400 MHz over
+SCMI 6.168 and 7.995 ms.
 Bandwidth demands are the bytes an operation reads and writes divided by
 its uncontended duration on that unit.
 """
@@ -41,7 +44,10 @@ frames = 375
 available = None
 
 # MB/s. Three NPU tasks move 29,070 MB/s. Six CPU cores packing or gathering
-# moved 12.8-14.6 GB/s in the 2026-12-18 calibration.
+# moved 12.8-14.6 GB/s in the 2026-12-18 calibration. A plain read on the NPU
+# and cores 4-7 at once (micro-root npu-matmul, 2026-12-19) reached 31,100
+# MB/s (NPU 21,700, cores 9,400; cores alone 27,800). That had no writes, and
+# the NPU slows rather than queues, so the limit stays at 29,070.
 dram_mbps = 29070
 cpu_cluster_mbps = 14500
 
@@ -90,7 +96,7 @@ cost_us = {
     "attn": {
         "a55": _per_frames(15116, 20673),
         "a76": _per_frames(3242, 4300),
-        "gpu": _per_frames(18460, 24138),
+        "gpu": _per_frames(4102, 5293),
     },
 }
 
