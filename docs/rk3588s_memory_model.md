@@ -57,3 +57,19 @@ Values are medians from a single board with repeated trials. A different
 cache state, memory controller load, A55 implementation, compiler schedule
 or stream pattern can change the result. Keep the adapter opt-in and validate
 generated routines on the target workload.
+
+## Cortex-A76 big cores
+
+`slothy.targets.aarch64.cortex_a76_experimental` models the RK3588S big
+cores. It reuses the experimental Neoverse N1 model and overrides the NEON
+forms of the projection and weighted-sum kernels with hot-cache probes from
+core 7. FMLA (vector and by element) issues on two pipes at 0.5 cycles with
+a 2-cycle accumulator chain. FCVTL and FCVTL2 occupy one pipe for 2 cycles.
+LDR Q costs 0.5 cycles, LDP Q about 1.4 and LDP S 1.0 across the two load
+pipes. Other latencies follow the N1 model. There is no memory adapter.
+
+For the two-row FP16 decoder block, the conversions bound the loop at 32
+cycles. Software-pipelined Slothy predicts 32 cycles per block, and the board
+measured about 34.5 cycles including loop control. The straight-line schedule
+predicts 39 cycles because it includes pipeline fill and drain.
+
