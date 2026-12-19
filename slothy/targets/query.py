@@ -58,6 +58,8 @@ from slothy.targets.aarch64 import (
 from slothy.targets.riscv import riscv as Arch_RISC_V
 from slothy.targets.rknpu import rknpu_arch as Arch_RK3588_NPU
 from slothy.targets.rknpu import rk3588_npu as Target_RK3588_NPU
+from slothy.targets.valhall import arch_valhall as Arch_Valhall
+from slothy.targets.valhall import mali_g610 as Target_Mali_G610
 from slothy.targets.riscv import xuantie_c908 as Target_XuanTie_C908
 
 
@@ -75,6 +77,7 @@ class Archery:
         "Arm_AArch64": AArch64_Neon,
         "RISC_V": Arch_RISC_V,
         "RK3588_NPU": Arch_RK3588_NPU,
+        "Valhall_v10_int8_subset": Arch_Valhall,
     }
 
     _targets = {
@@ -86,6 +89,7 @@ class Archery:
         "Arm_Cortex_A72_frontend": Target_CortexA72_Frontend,
         "Arm_Cortex_A76_Experimental": Target_CortexA76_Experimental,
         "RK3588_NPU_Experimental": Target_RK3588_NPU,
+        "Mali_G610_Initial": Target_Mali_G610,
         "Arm_Neoverse_N1_experimental": Target_NeoverseN1_Experimental,
         "Arm_Big_experimental": Target_Big_Experimental,
         "Apple_M1_firestorm_experimental": Target_AppleM1_Firestorm_Experimental,
