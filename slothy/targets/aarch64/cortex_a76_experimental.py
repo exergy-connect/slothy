@@ -32,6 +32,7 @@ from slothy.targets.aarch64.aarch64_neon import (
     vfcvtl_4s,
     vfcvtl2_4s,
     vsdot_4s,
+    vsdot_lane_4s,
     vscvtf_4s,
     fcvt_s_h,
     fmul_s,
@@ -72,7 +73,7 @@ widen = (vfcvtl_4s, vfcvtl2_4s)
 # Q8_0 products. Estimates from the Neoverse N1 software optimization guide
 # (SDOT on both V pipes, latency 2; conversions on V0, latency 3), not yet
 # measured on the RK3588S.
-dot = (vsdot_4s,)
+dot = (vsdot_4s, vsdot_lane_4s)
 convert = (vscvtf_4s, fcvt_s_h)
 scalar_loads = (s_ldr_with_postinc, h_ldr_with_postinc)
 

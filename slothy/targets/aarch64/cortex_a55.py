@@ -48,6 +48,7 @@ from slothy.helper import lookup_multidict
 from slothy.targets.aarch64.aarch64_neon import (
     find_class,
     vsdot_4s,
+    vsdot_lane_4s,
     vscvtf_4s,
     vfmul_lane_4s,
     vmovi,
@@ -290,6 +291,7 @@ execution_units = {
     # q-form vector instructions
     (
         vsdot_4s,
+    vsdot_lane_4s,
         vscvtf_4s,
         vfmul_lane_4s,
         vmovi,
@@ -561,7 +563,7 @@ inverse_throughput = {
     # Estimates from the Cortex-A55 optimization guide, not yet measured
     # on the RK3588S: Q-form SDOT and SCVTF one per cycle, scalar FCVT and
     # FMUL on either 64-bit lane.
-    (vsdot_4s, vscvtf_4s, fcvt_s_h, fmul_s, vmovi, vfmul_lane_4s): 1,
+    (vsdot_4s, vsdot_lane_4s, vscvtf_4s, fcvt_s_h, fmul_s, vmovi, vfmul_lane_4s): 1,
     (Ldr_Q): 2,
     (AArch64NeonCount): 1,
     (Str_Q): 1,
@@ -677,7 +679,7 @@ default_latencies = {
         vmls_lane,
     ): 4,
     (Ldr_D, s_ldr, s_ldr_with_postinc, h_ldr_with_postinc): 3,
-    (vsdot_4s, vscvtf_4s, fcvt_s_h, fmul_s, vfmul_lane_4s): 4,
+    (vsdot_4s, vsdot_lane_4s, vscvtf_4s, fcvt_s_h, fmul_s, vfmul_lane_4s): 4,
     vmovi: 2,
     (Ldr_Q, Str_Q): 4,
     (sub_imm, cmp, cmp_xzr): 2,
