@@ -47,10 +47,19 @@ from enum import Enum
 from slothy.helper import lookup_multidict
 from slothy.targets.aarch64.aarch64_neon import (
     find_class,
+    vsdot_4s,
+    vscvtf_4s,
+    vfmul_lane_4s,
+    vmovi,
+    fcvt_s_h,
+    fmul_s,
+    s_ldr_with_postinc,
+    h_ldr_with_postinc,
     AArch64ConditionalCompare,
     Ldp_W,
     Ldp_X,
     q_ldp_with_inc,
+    q_ldp_with_postinc,
     s_ldp_with_inc,
     s_ldp,
     vfmla_lane_4s,
@@ -280,6 +289,10 @@ def get_min_max_objective(slothy):
 execution_units = {
     # q-form vector instructions
     (
+        vsdot_4s,
+        vscvtf_4s,
+        vfmul_lane_4s,
+        vmovi,
         vmla_lane,
         vfmla_lane_4s,
         vfmla_4s,
@@ -367,6 +380,10 @@ execution_units = {
     (
         Ldr_D,
         s_ldr,
+        s_ldr_with_postinc,
+        h_ldr_with_postinc,
+        fcvt_s_h,
+        fmul_s,
         umov_d,
         mov_d01,
         mov_b00,
@@ -437,6 +454,7 @@ execution_units = {
         Ldp_W,
         Ldp_X,
         q_ldp_with_inc,
+        q_ldp_with_postinc,
         s_ldp_with_inc,
         s_ldp,
     ): ExecutionUnit.SCALAR_LOAD,
@@ -539,7 +557,11 @@ inverse_throughput = {
     ): 1,
     (vshl, vshl_d, vsshr, vushr, vushl_reg, vuxtl): 1,
     (trn2, trn1, ASimdCompare): 1,
-    (Ldr_D, s_ldr): 1,
+    (Ldr_D, s_ldr, s_ldr_with_postinc, h_ldr_with_postinc): 1,
+    # Estimates from the Cortex-A55 optimization guide, not yet measured
+    # on the RK3588S: Q-form SDOT and SCVTF one per cycle, scalar FCVT and
+    # FMUL on either 64-bit lane.
+    (vsdot_4s, vscvtf_4s, fcvt_s_h, fmul_s, vmovi, vfmul_lane_4s): 1,
     (Ldr_Q): 2,
     (AArch64NeonCount): 1,
     (Str_Q): 1,
@@ -558,6 +580,7 @@ inverse_throughput = {
     s_ldp_with_inc: 1,
     s_ldp: 1,
     q_ldp_with_inc: 4,
+    q_ldp_with_postinc: 4,
     vxtn: 1,
     vshrn: 2,
     vtbl: 1,  # N cycles (N = number of registers in the table)
@@ -653,7 +676,9 @@ default_latencies = {
         vmls,
         vmls_lane,
     ): 4,
-    (Ldr_D, s_ldr): 3,
+    (Ldr_D, s_ldr, s_ldr_with_postinc, h_ldr_with_postinc): 3,
+    (vsdot_4s, vscvtf_4s, fcvt_s_h, fmul_s, vfmul_lane_4s): 4,
+    vmovi: 2,
     (Ldr_Q, Str_Q): 4,
     (sub_imm, cmp, cmp_xzr): 2,
     AArch64NeonCount: 2,
@@ -677,6 +702,7 @@ default_latencies = {
     s_ldp_with_inc: 4,
     s_ldp: 4,
     q_ldp_with_inc: 6,
+    q_ldp_with_postinc: 6,
     (Vins, umov_d): 2,
     (tst_wform): 1,
     (fcsel): 2,

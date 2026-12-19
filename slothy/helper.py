@@ -1688,6 +1688,10 @@ class SelfTest:
             )
             # Setup emulator
             mu = Uc(config.arch.unicorn_arch, config.arch.unicorn_mode)
+            # An architecture may need a CPU model with optional extensions.
+            cpu_model = getattr(config.arch, "unicorn_cpu_model", None)
+            if cpu_model is not None:
+                mu.ctl_set_cpu_model(cpu_model)
             # Copy initial register contents into emulator
             for r, v in initial_register_contents.items():
                 ur = config.arch.RegisterType.unicorn_reg_by_name(r)
