@@ -44,6 +44,9 @@ from slothy.targets.aarch64 import cortex_a72_frontend as Target_CortexA72_Front
 from slothy.targets.aarch64 import (
     neoverse_n1_experimental as Target_NeoverseN1_Experimental,
 )
+from slothy.targets.aarch64 import (
+    cortex_a76_experimental as Target_CortexA76_Experimental,
+)
 from slothy.targets.aarch64 import aarch64_big_experimental as Target_Big_Experimental
 from slothy.targets.aarch64 import (
     apple_m1_firestorm_experimental as Target_AppleM1_Firestorm_Experimental,
@@ -53,6 +56,8 @@ from slothy.targets.aarch64 import (
 )
 
 from slothy.targets.riscv import riscv as Arch_RISC_V
+from slothy.targets.rknpu import rknpu_arch as Arch_RK3588_NPU
+from slothy.targets.rknpu import rk3588_npu as Target_RK3588_NPU
 from slothy.targets.riscv import xuantie_c908 as Target_XuanTie_C908
 
 
@@ -69,6 +74,7 @@ class Archery:
         "Arm_v81M": Arch_Armv81M,
         "Arm_AArch64": AArch64_Neon,
         "RISC_V": Arch_RISC_V,
+        "RK3588_NPU": Arch_RK3588_NPU,
     }
 
     _targets = {
@@ -78,6 +84,8 @@ class Archery:
         "Arm_Cortex_M7": Target_CortexM7,
         "Arm_Cortex_A55": Target_CortexA55,
         "Arm_Cortex_A72_frontend": Target_CortexA72_Frontend,
+        "Arm_Cortex_A76_Experimental": Target_CortexA76_Experimental,
+        "RK3588_NPU_Experimental": Target_RK3588_NPU,
         "Arm_Neoverse_N1_experimental": Target_NeoverseN1_Experimental,
         "Arm_Big_experimental": Target_Big_Experimental,
         "Apple_M1_firestorm_experimental": Target_AppleM1_Firestorm_Experimental,
