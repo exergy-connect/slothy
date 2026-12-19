@@ -49,6 +49,7 @@ from unicorn import (
     UC_MODE_ARM,
 )
 from unicorn.arm64_const import (
+    UC_CPU_ARM64_MAX,
     UC_ARM64_REG_X0,
     UC_ARM64_REG_X1,
     UC_ARM64_REG_X2,
@@ -130,10 +131,12 @@ llvm_mca_arch = "aarch64"
 llvm_mc_arch = "aarch64"
 # Enable llvm-mc feature flags for instruction extensions used in the model.
 # Add flags here as new instruction families are added.
-llvm_mc_attr = "aes,crc"
+llvm_mc_attr = "aes,crc,dotprod"
 
 unicorn_arch = UC_ARCH_ARM64
 unicorn_mode = UC_MODE_ARM
+# The default model lacks FEAT_DotProd (SDOT).
+unicorn_cpu_model = UC_CPU_ARM64_MAX
 
 
 class RegisterType(Enum):
@@ -1068,7 +1071,7 @@ class AArch64Instruction(Instruction):
     def _infer_register_type(ptrn):
         if ptrn[0].upper() in ["X", "W"]:
             return RegisterType.GPR
-        if ptrn[0].upper() in ["V", "Q", "D", "S", "B"]:
+        if ptrn[0].upper() in ["V", "Q", "D", "S", "H", "B"]:
             return RegisterType.NEON
         if ptrn[0].upper() in ["T"]:
             return RegisterType.HINT
@@ -1846,6 +1849,38 @@ class q_ldp_with_postinc(Ldp_Q):
     pattern = "ldp <Qa>, <Qb>, [<Xc>], <imm>"
     in_outs = ["Xc"]
     outputs = ["Qa", "Qb"]
+
+    @classmethod
+    def make(cls, src):
+        obj = AArch64Instruction.build(cls, src)
+        obj.increment = obj.immediate
+        obj.pre_index = None
+        obj.addr = obj.args_in_out[0]
+        return obj
+
+
+class s_ldr_with_postinc(AArch64Instruction):
+    """Scalar FP32 load with post-increment (Q8_0 input scales)."""
+
+    pattern = "ldr <Sa>, [<Xc>], <imm>"
+    in_outs = ["Xc"]
+    outputs = ["Sa"]
+
+    @classmethod
+    def make(cls, src):
+        obj = AArch64Instruction.build(cls, src)
+        obj.increment = obj.immediate
+        obj.pre_index = None
+        obj.addr = obj.args_in_out[0]
+        return obj
+
+
+class h_ldr_with_postinc(AArch64Instruction):
+    """Scalar FP16 load with post-increment (Q8_0 weight block scales)."""
+
+    pattern = "ldr <Ha>, [<Xc>], <imm>"
+    in_outs = ["Xc"]
+    outputs = ["Ha"]
 
     @classmethod
     def make(cls, src):
@@ -3755,6 +3790,38 @@ class vfmla_lane_4s(AArch64Instruction):
     pattern = "fmla <Vd>.4s, <Va>.4s, <Vb>.s[<index>]"
     inputs = ["Va", "Vb"]
     in_outs = ["Vd"]
+
+
+class vsdot_4s(AArch64Instruction):
+    """Signed 8-bit dot product into four 32-bit lanes (FEAT_DotProd)."""
+
+    pattern = "sdot <Vd>.4s, <Va>.16b, <Vb>.16b"
+    inputs = ["Va", "Vb"]
+    in_outs = ["Vd"]
+
+
+class vscvtf_4s(AArch64Instruction):
+    pattern = "scvtf <Vd>.4s, <Va>.4s"
+    inputs = ["Va"]
+    outputs = ["Vd"]
+
+
+class fcvt_s_h(AArch64Instruction):
+    pattern = "fcvt <Sd>, <Ha>"
+    inputs = ["Ha"]
+    outputs = ["Sd"]
+
+
+class vfmul_lane_4s(AArch64Instruction):
+    pattern = "fmul <Vd>.4s, <Va>.4s, <Vb>.s[<index>]"
+    inputs = ["Va", "Vb"]
+    outputs = ["Vd"]
+
+
+class fmul_s(AArch64Instruction):
+    pattern = "fmul <Sd>, <Sa>, <Sb>"
+    inputs = ["Sa", "Sb"]
+    outputs = ["Sd"]
 
 
 class Vmla(AArch64Instruction):
