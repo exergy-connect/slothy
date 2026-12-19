@@ -3772,6 +3772,15 @@ class vsdot_4s(AArch64Instruction):
     in_outs = ["Vd"]
 
 
+class vsdot_lane_4s(AArch64Instruction):
+    """Signed 8-bit dot product by element: lane i of Vd adds the dot product
+    of bytes 4i..4i+3 of Va with the four bytes <index> of Vb."""
+
+    pattern = "sdot <Vd>.4s, <Va>.16b, <Vb>.4b[<index>]"
+    inputs = ["Va", "Vb"]
+    in_outs = ["Vd"]
+
+
 class vscvtf_4s(AArch64Instruction):
     pattern = "scvtf <Vd>.4s, <Va>.4s"
     inputs = ["Va"]
