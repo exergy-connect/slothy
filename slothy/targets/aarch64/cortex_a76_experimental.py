@@ -31,6 +31,13 @@ from slothy.targets.aarch64.aarch64_neon import (
     vfmla_lane_4s,
     vfcvtl_4s,
     vfcvtl2_4s,
+    vsdot_4s,
+    vscvtf_4s,
+    fcvt_s_h,
+    fmul_s,
+    vfmul_lane_4s,
+    s_ldr_with_postinc,
+    h_ldr_with_postinc,
 )
 
 issue_rate = 4
@@ -62,6 +69,12 @@ def get_min_max_objective(slothy):
 
 fmla = (vfmla_4s, vfmla_lane_4s)
 widen = (vfcvtl_4s, vfcvtl2_4s)
+# Q8_0 products. Estimates from the Neoverse N1 software optimization guide
+# (SDOT on both V pipes, latency 2; conversions on V0, latency 3), not yet
+# measured on the RK3588S.
+dot = (vsdot_4s,)
+convert = (vscvtf_4s, fcvt_s_h)
+scalar_loads = (s_ldr_with_postinc, h_ldr_with_postinc)
 
 execution_units = {
     fmla: ExecutionUnit.V(),
@@ -70,6 +83,10 @@ execution_units = {
     # decoder block with 16 conversions measured about 34.5 cycles.
     widen: ExecutionUnit.V0(),
     (Ldr_Q, Ldp_Q, s_ldr, s_ldp_with_inc): ExecutionUnit.LSU(),
+    dot: ExecutionUnit.V(),
+    convert: ExecutionUnit.V0(),
+    (fmul_s, vfmul_lane_4s): ExecutionUnit.V(),
+    scalar_loads: ExecutionUnit.LSU(),
 }
 
 inverse_throughput = {
@@ -79,12 +96,20 @@ inverse_throughput = {
     Ldp_Q: 3,  # 1.403 cycles at offsets 0 and 16 (measured, rounded up)
     s_ldp_with_inc: 2,  # 1.003 cycles (measured)
     s_ldr: 1,
+    dot: 1,
+    convert: 1,
+    (fmul_s, vfmul_lane_4s): 1,
+    scalar_loads: 1,
 }
 
 default_latencies = {
     fmla: 4,
     widen: 4,  # half of the measured 8-cycle FCVTN -> FCVTL chain
     (Ldr_Q, Ldp_Q, s_ldr, s_ldp_with_inc): 4,  # relaxed, as in the N1 model
+    dot: 2,
+    convert: 3,
+    (fmul_s, vfmul_lane_4s): 3,
+    scalar_loads: 4,
 }
 
 
