@@ -33,6 +33,8 @@ from slothy.targets.aarch64.aarch64_neon import (
     vfcvtl2_4s,
     vsdot_4s,
     vsdot_lane_4s,
+    vaddp_4s,
+    vmov_h_lane,
     vscvtf_4s,
     fcvt_s_h,
     fmul_s,
@@ -88,6 +90,8 @@ execution_units = {
     convert: ExecutionUnit.V0(),
     (fmul_s, vfmul_lane_4s): ExecutionUnit.V(),
     scalar_loads: ExecutionUnit.LSU(),
+    # N1 guide: ADDP and INS on either V pipe, latency 2.
+    (vaddp_4s, vmov_h_lane): ExecutionUnit.V(),
 }
 
 inverse_throughput = {
@@ -101,6 +105,7 @@ inverse_throughput = {
     convert: 1,
     (fmul_s, vfmul_lane_4s): 1,
     scalar_loads: 1,
+    (vaddp_4s, vmov_h_lane): 1,
 }
 
 default_latencies = {
@@ -111,6 +116,7 @@ default_latencies = {
     convert: 3,
     (fmul_s, vfmul_lane_4s): 3,
     scalar_loads: 4,
+    (vaddp_4s, vmov_h_lane): 2,
 }
 
 

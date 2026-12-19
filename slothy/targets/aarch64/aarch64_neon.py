@@ -3809,6 +3809,22 @@ class vsdot_lane_4s(AArch64Instruction):
     in_outs = ["Vd"]
 
 
+class vaddp_4s(AArch64Instruction):
+    """Pairwise add of 32-bit lanes: the low half from Va, the high from Vb."""
+
+    pattern = "addp <Vd>.4s, <Va>.4s, <Vb>.4s"
+    inputs = ["Va", "Vb"]
+    outputs = ["Vd"]
+
+
+class vmov_h_lane(AArch64Instruction):
+    """Insert halfword 0 of Va into lane <index> of Vd (INS by element)."""
+
+    pattern = "mov <Vd>.h[<index>], <Va>.h[0]"
+    inputs = ["Va"]
+    in_outs = ["Vd"]
+
+
 class vscvtf_4s(AArch64Instruction):
     pattern = "scvtf <Vd>.4s, <Va>.4s"
     inputs = ["Va"]
