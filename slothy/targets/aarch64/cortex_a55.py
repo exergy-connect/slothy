@@ -194,6 +194,14 @@ from slothy.targets.aarch64.aarch64_neon import (
     lsr,
     ASimdCompare,
     and_twoarg,
+    and_shifted,
+    orr,
+    orr_shifted,
+    vbif,
+    vbit,
+    vbsl,
+    AArch64ShiftedArithmetic,
+    AArch64LogicalShifted,
     VShiftImmediateBasic,
     ubfx,
     AESInstruction,
@@ -326,6 +334,9 @@ execution_units = {
         vtbl_2,
         VShiftImmediateRounding,
         AArch64NeonLogical,
+        vbif,
+        vbit,
+        vbsl,
         vuaddlv_sform,
     ): [
         [ExecutionUnit.VEC0, ExecutionUnit.VEC1]
@@ -458,12 +469,17 @@ execution_units = {
         ldr_sxtw_wform,
         Ldr_X,
         Ldp_W,
-        Ldp_X,
-        q_ldp_with_inc,
-        q_ldp_with_postinc,
         s_ldp_with_inc,
         s_ldp,
     ): ExecutionUnit.SCALAR_LOAD,
+    # A multi-cycle LDP holds the in-order issue until it is done: nothing
+    # issues beside it. Measured on the Orange Pi 5B's A55 (r2p0) with the
+    # PMU cycle counter, in cycles per pattern: LDP Q 4.04 and LDP X 2.04
+    # alone, LDP Q + 4 Q-form ops 8.24, LDP Q + 8 ALU ops 8.43, LDP X + 2
+    # Q-form ops 4.13, LDP X + 4 ALU ops 4.24. Stores do not block (STR X +
+    # a Q-form op 1.13). Single-cycle loads are not measured and keep the
+    # load unit alone.
+    (Ldp_X, q_ldp_with_inc, q_ldp_with_postinc): [list(ExecutionUnit)],
     (umull_wform, mul_wform, umaddl_wform): ExecutionUnit.SCALAR_MUL(),
     (
         lsr_imm,
@@ -480,6 +496,10 @@ execution_units = {
         eon,
         eor_shifted,
         bic_shifted,
+        and_twoarg,
+        and_shifted,
+        orr,
+        orr_shifted,
         ror,
         add_imm,
         add_sp_imm,
@@ -641,7 +661,7 @@ inverse_throughput = {
     VShiftImmediateRounding: 1,
     AArch64NeonShiftInsert: 1,
     (vusra): 1,
-    AArch64NeonLogical: 1,
+    (AArch64NeonLogical, vbif, vbit, vbsl): 1,
     vext: 1,
     (vuzp1, vuzp2): 1,
     (q_ldr1_stack, Q_Ld2_Lane_Post_Inc, q_ldr1_post_inc, q_ld2_lane_s): 1,
@@ -649,7 +669,7 @@ inverse_throughput = {
     (mov_d01, mov_b00, mov_vtov_d): 1,
     (vzip1, vzip2): 1,
     (eor_wform, eon_wform): 1,
-    (eon, eor, bic, bic_reg, eor_shifted, bic_shifted): 1,
+    (eon, eor, bic, bic_reg, eor_shifted, bic_shifted, and_shifted, orr, orr_shifted): 1,
     AArch64ConditionalCompare: 1,
     AESInstruction: 1,
     fmov_s_form: 1,  # from double/single to gen reg
@@ -662,7 +682,11 @@ inverse_throughput = {
 default_latencies = {
     vdup_w: 3,
     vmov: 2,
-    is_qform_form_of([vadd, vsub]): 3,
+    # Measured on the Orange Pi 5B's A55 (r2p0) with the PMU cycle counter,
+    # each dependent pair against the same pair on independent registers:
+    # Q-form ADD to a logical op 3.09 against 2.09 cycles per pair.
+    is_qform_form_of(vadd): 2,
+    is_qform_form_of(vsub): 3,
     is_dform_form_of([vadd, vsub]): 2,
     (trn1, trn2, ASimdCompare): 2,
     (
@@ -707,12 +731,16 @@ default_latencies = {
     vtbl_2: 3,
     (vuxtl): 2,
     (Str_X, Ldr_X): 4,
-    Ldp_X: 4,
+    # LDP X to an ALU op 3.09 against 2.09 (4 into a shifted operand, see
+    # get_latency).
+    Ldp_X: 3,
     Ldp_W: 3,
     s_ldp_with_inc: 4,
     s_ldp: 4,
     q_ldp_with_inc: 6,
-    q_ldp_with_postinc: 6,
+    # LDP Q (post-index) to a Q-form op: no stall beyond the LDP's own 4
+    # issue cycles (5.09 dependent and independent).
+    q_ldp_with_postinc: 4,
     (Vins, umov_d): 2,
     (tst_wform): 1,
     (fcsel): 2,
@@ -757,10 +785,14 @@ default_latencies = {
     (bfi, ubfx): 2,
     vushl_reg: 2,
     VShiftImmediateRounding: 3,
-    VShiftImmediateBasic: 2,
+    # SHL and USHR #imm to a logical op 2.09, like the logical ops; a Q-form
+    # result into a shift's source costs 2 (see get_latency).
+    (vshl, vushr): 1,
+    (vshl_d, vsshr): 2,
     AArch64NeonShiftInsert: 2,
-    (vusra): 3,
-    AArch64NeonLogical: 1,
+    # USRA to STR Q 3.09 against 2.09.
+    (vusra): 2,
+    (AArch64NeonLogical, vbif, vbit, vbsl): 1,
     vext: 2,
     (vuzp1, vuzp2): 2,
     (q_ldr1_stack, Q_Ld2_Lane_Post_Inc, q_ldr1_post_inc): 3,
@@ -772,8 +804,8 @@ default_latencies = {
     # According to SWOG, this is 2 cycles, byt if the output is used as a
     # _non-shifted_ input to the next instruction, the effective latency
     # seems to be 1 cycle. See https://eprint.iacr.org/2022/1243.pdf
-    (eor_shifted, bic_shifted): 1,
-    (eon, ror, eor, bic, bic_reg): 1,
+    (eor_shifted, bic_shifted, and_shifted, orr_shifted): 1,
+    (eon, ror, eor, bic, bic_reg, and_twoarg, orr): 1,
     AArch64ConditionalCompare: 1,
     # NOTE: AESE/AESMC and AESD/AESIMC pairs can be dual-issued on A55 but this
     # is not modeled
@@ -786,13 +818,47 @@ default_latencies = {
 }
 
 
-def get_latency(src, out_idx, dst):
-    _ = out_idx  # out_idx unused
+_SHIFTED = (AArch64ShiftedArithmetic, AArch64LogicalShifted)
+_Q_SIMPLE = (AArch64NeonLogical, vbif, vbit, vbsl, vshl, vushr)
+_SELECT = (vbif, vbit, vbsl)
 
+
+def _produced(src, out_idx):
+    """The register `src` writes as its output `out_idx`. Slothy does not say
+    whether the index counts outputs or in/out operands; this is used only
+    for instructions that have one kind."""
+    regs = src.args_out or src.args_in_out
+    return regs[out_idx] if out_idx < len(regs) else None
+
+
+def _board_latency(src, out_idx, dst, latency):
+    """Forwarding measured on the Orange Pi 5B's A55 (r2p0), dependent pairs
+    against independent ones, in cycles per pair:
+    - into the shifted operand of an ALU op: LDP X 4 (ldx>xsh 4.09 against
+      ldx>x 3.09), a shifted ALU op 2 (xsh>xsh 2.09 against xsh>x 1.09);
+    - a Q-form logical op, BIF/BIT/BSL, SHL or USHR into the source of SHL,
+      USHR or USRA: 2 (vq>shl, bsl>shl, vq>usra 3.09 against 2.09);
+    - the same into the operand BIF/BIT/BSL overwrites: 2 (vq>bsl on the
+      mask, bsl>bsl, ushr>bif 3.09), but 1 into the others (2.09)."""
+    if isinstance(dst, _SHIFTED) and _produced(src, out_idx) == dst.args_in[1]:
+        if isinstance(src, Ldp_X):
+            return latency + 1
+        if isinstance(src, _SHIFTED):
+            return max(latency, 2)
+    if isinstance(src, _Q_SIMPLE):
+        if isinstance(dst, (vshl, vushr, vusra)):
+            return max(latency, 2)
+        if isinstance(dst, _SELECT) and _produced(src, out_idx) == dst.args_in_out[0]:
+            return max(latency, 2)
+    return latency
+
+
+def get_latency(src, out_idx, dst):
     instclass_src = find_class(src)
     instclass_dst = find_class(dst)
 
     latency = lookup_multidict(default_latencies, src, instclass_src)
+    latency = _board_latency(src, out_idx, dst, latency)
 
     if instclass_dst in [trn1, trn2, vzip1, vzip2, vuzp1, vuzp2, fcsel] and latency < 3:
         latency += 1
@@ -800,8 +866,8 @@ def get_latency(src, out_idx, dst):
     if [instclass_src, instclass_dst] in [
         [lsr_imm, mul_wform],
         [lsr_imm, umaddl_wform],
-        [vbic, vusra],
-        [vbic_imm_shifted, vusra],
+        # BIC into USRA is 2 on the board (vbic>usra 3.09): _board_latency
+        # covers it and the other Q-form logical ops.
     ]:
         latency += 1
 

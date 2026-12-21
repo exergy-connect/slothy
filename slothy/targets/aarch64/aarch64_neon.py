@@ -2874,6 +2874,12 @@ class bic_shifted(AArch64ShiftedArithmetic):
     outputs = ["Xd"]
 
 
+class and_shifted(AArch64ShiftedArithmetic):
+    pattern = "and <Xd>, <Xa>, <Xb>, <barrel> <imm>"
+    inputs = ["Xa", "Xb"]
+    outputs = ["Xd"]
+
+
 class add_shifted(AArch64ShiftedArithmetic):
     pattern = "add <Xd>, <Xa>, <Xb>, <barrel> <imm>"
     inputs = ["Xa", "Xb"]
@@ -3721,8 +3727,22 @@ class veor(AArch64NeonLogical):
     outputs = ["Vd"]
 
 
-class vbif(AArch64Instruction):
-    pattern = "bif <Vd>.<dt0>, <Va>.<dt1>, <Vb>.<dt2>"
+# BIF, BIT and BSL take one arrangement (8B or 16B) for all three operands.
+# Distinct <dtN> placeholders must differ in value, so one <dt> is used.
+class vbif(AArch64Instruction):  # Vd = Vb ? Vd : Va
+    pattern = "bif <Vd>.<dt>, <Va>.<dt>, <Vb>.<dt>"
+    inputs = ["Va", "Vb"]
+    in_outs = ["Vd"]
+
+
+class vbit(AArch64Instruction):  # Vd = Vb ? Va : Vd
+    pattern = "bit <Vd>.<dt>, <Va>.<dt>, <Vb>.<dt>"
+    inputs = ["Va", "Vb"]
+    in_outs = ["Vd"]
+
+
+class vbsl(AArch64Instruction):  # Vd = Vd ? Va : Vb
+    pattern = "bsl <Vd>.<dt>, <Va>.<dt>, <Vb>.<dt>"
     inputs = ["Va", "Vb"]
     in_outs = ["Vd"]
 
